@@ -59,38 +59,28 @@ def fetch_news(per_feed=12):
                 out.append({"feed": name, "title": e.get("title", "").strip(), "summary": re.sub(r"<[^>]+>", " ", e.get("summary", ""))[:200].strip(), "url": e.get("link", "")})
     return out
 
-def parse_items(text):
-    def parse_items(raw: str):
+def parse_items(raw: str):
     text = (raw or "").strip()
-    # ```json ... ``` 코드블록 제거
     text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text, flags=re.I | re.M).strip()
-    # JSON 배열 부분만 추출
     start, end = text.find("["), text.rfind("]")
     if start != -1 and end != -1:
         text = text[start:end + 1]
-
-    # 1차 시도: 그대로 파싱
     try:
         return json.loads(text)
     except json.JSONDecodeError:
         pass
-
-    # 2차 시도: 배열/객체 뒤 불필요한 쉼표 제거 + 제어문자 정리
     cleaned = re.sub(r",\s*([\]}])", r"\1", text)
     cleaned = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f]", " ", cleaned)
     try:
         return json.loads(cleaned)
     except json.JSONDecodeError:
         pass
-
-    # 3차 시도: 항목({ ... }) 단위로 쪼개서 살릴 수 있는 것만 파싱
     recovered = []
     for m in re.finditer(r"\{.*?\}", cleaned, flags=re.S):
         chunk = m.group(0)
         try:
             recovered.append(json.loads(chunk))
         except Exception:
-            # 내부의 짝 안 맞는 큰따옴표 최소 보정
             fixed = re.sub(r'(?<!\\)"(?=[^":,\[\]{}\n]*")', r'\"', chunk)
             try:
                 recovered.append(json.loads(fixed))
