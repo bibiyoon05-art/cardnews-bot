@@ -77,7 +77,8 @@ def select_items(news):
     for _ in range(3):
         try:
             msg = client.messages.create(model=CLAUDE_MODEL, max_tokens=6000, system=SYSTEM, messages=[{"role": "user", "content": f"오늘 뉴스 목록:\n{listing}"}])
-            items = parse_items(msg.content[0].text)
+            raw_text = "\n".join(getattr(b, "text", "") for b in msg.content if getattr(b, "type", None) == "text")
+items = parse_items(raw_text)
             if len(items) >= COUNT: return items[:COUNT]
             print(f"항목 부족({len(items)}), 재시도", file=sys.stderr)
         except Exception as ex:
